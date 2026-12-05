@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { fetchLiveScoreUpdates } from "@/lib/espn";
+import type { Game } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+async function runSync(weekParam?: string | null) {
+  const supabase = getSupabaseAdmin();
+
+  let weekNumber = weekParam ? parseInt(weekParam, 10) : 0;
+  if (!weekNumber) {
+    const { data: openWeek } = await supabase
+      .from("weeks")
+      .select("week_number")
+      .eq("status", "open")
+      .order("week_number", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    weekNumber = openWeek?.week_number || 13;
+  }
+
+  const { data: gamesData, error } = await supabase
+    .from("games")
+    .select("*")
+    .eq("week_number", weekNumber);
+
+  if (error) throw error;
+  const games = (gamesData || []) as Game[];
+  if (!games.length) {
+    return { weekNumber, updated: 0 };
+  }
+
+  const updates = await fetchLiveScoreUpdates(games);
+  for (const u of updates) {
+    await supabase
+      .from("games")
+      .update({
+        status: u.status,
+        away_score: u.away_score,
+        home_score: u.home_score,
+        clock: u.clock,
+        espn_event_id: u.espn_event_id,
+      })
+      .eq("id", u.id);
+  }
+
+  return { weekNumber, updated: updates.length };
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const result = await runSync(searchParams.get("week"));
+    return NextResponse.json({ ok: true, ...result });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Score sync failed";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+export async function GET(req: NextRequest) {
+  return POST(req);
+}

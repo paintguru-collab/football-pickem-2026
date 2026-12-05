@@ -1,0 +1,171 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { computeLeaderboard, isGameStarted } from "@/lib/scoring";
+import type {
+  AuditEntry,
+  Game,
+  LeaguePayload,
+  Pick,
+  Player,
+  ReminderLog,
+  SeasonRow,
+  Submission,
+  Week,
+} from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { searchParams } = new URL(req.url);
+    const requestedWeek = searchParams.get("week");
+    const viewerPlayerId = searchParams.get("viewerPlayerId") || "";
+
+    const [{ data: weeksData, error: wErr }, { data: playersData, error: pErr }] =
+      await Promise.all([
+        supabase.from("weeks").select("*").order("week_number", { ascending: true }),
+        supabase.from("players").select("*").eq("active", true).order("name", { ascending: true }),
+      ]);
+
+    if (wErr) throw wErr;
+    if (pErr) throw pErr;
+
+    const weeks = (weeksData || []) as Week[];
+    const players = (playersData || []) as Player[];
+
+    // Default to latest open week, or latest week with games
+    const defaultWeek =
+      weeks.find((w) => w.status === "open")?.week_number ??
+      weeks[weeks.length - 1]?.week_number ??
+      13;
+    const weekNumber = requestedWeek ? parseInt(requestedWeek, 10) : defaultWeek;
+    const currentWeek =
+      weeks.find((w) => w.week_number === weekNumber) || {
+        week_number: weekNumber,
+        label: `Week ${weekNumber}`,
+        status: "open" as const,
+        max_best_bets: weekNumber === 15 ? 2 : 1,
+        weekly_pot: 54,
+      };
+
+    const [
+      { data: gamesData },
+      { data: subsData },
+      { data: picksData },
+      { data: auditData },
+      { data: remData },
+      { data: histData },
+    ] = await Promise.all([
+      supabase
+        .from("games")
+        .select("*")
+        .eq("week_number", weekNumber)
+        .order("sort_order", { ascending: true }),
+      supabase.from("submissions").select("*").eq("week_number", weekNumber),
+      supabase.from("picks").select("*").eq("week_number", weekNumber),
+      supabase
+        .from("commish_audit_log")
+        .select("*")
+        .eq("week_number", weekNumber)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("reminder_logs")
+        .select("*")
+        .eq("week_number", weekNumber)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabase.from("historical_weekly_scores").select("*"),
+    ]);
+
+    const games = (gamesData || []) as Game[];
+    const submissions = (subsData || []) as Submission[];
+    const allPicks = (picksData || []) as Pick[];
+    const auditLog = (auditData || []) as AuditEntry[];
+    const reminderLogs = (remData || []) as ReminderLog[];
+    const nowMs = Date.now();
+
+    const gameMap = new Map(games.map((g) => [g.id, g]));
+
+    // Strictly filter unstarted picks on the server so nobody can peek before kickoff!
+    const revealedPicks: Pick[] = [];
+    const hiddenPickCounts: Record<string, number> = {};
+
+    for (const pk of allPicks) {
+      const g = gameMap.get(pk.game_id);
+      if (!g) continue;
+      const started = isGameStarted(g, nowMs);
+      if (started || (viewerPlayerId && pk.player_id === viewerPlayerId)) {
+        revealedPicks.push(pk);
+      }
+      if (!started) {
+        hiddenPickCounts[g.id] = (hiddenPickCounts[g.id] || 0) + 1;
+      }
+    }
+
+    const leaderboard = computeLeaderboard(players, games, allPicks, submissions, nowMs);
+
+    // Build Season Standings (historical verified scores + live current week)
+    const histByPlayer = new Map<string, Record<number, number>>();
+    for (const row of histData || []) {
+      const pid = row.player_id as string;
+      const wn = row.week_number as number;
+      const pts = Number(row.points) || 0;
+      if (!histByPlayer.has(pid)) histByPlayer.set(pid, {});
+      histByPlayer.get(pid)![wn] = pts;
+    }
+
+    const liveByPlayer = new Map(leaderboard.map((l) => [l.player_id, l.live_pts]));
+    const season: SeasonRow[] = players
+      .map((pl) => {
+        const weekly = { ...(histByPlayer.get(pl.id) || {}) };
+        const completedTotal = Object.entries(weekly)
+          .filter(([wk]) => Number(wk) !== weekNumber)
+          .reduce((sum, [, pts]) => sum + pts, 0);
+        const currentWkLive =
+          weekly[weekNumber] !== undefined
+            ? weekly[weekNumber]
+            : liveByPlayer.get(pl.id) || 0;
+
+        return {
+          player_id: pl.id,
+          player_name: pl.name,
+          weekly_scores: weekly,
+          completed_total: completedTotal,
+          current_week_live: currentWkLive,
+          projected_total: completedTotal + currentWkLive,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.projected_total - a.projected_total ||
+          a.player_name.localeCompare(b.player_name)
+      );
+
+    // Hide player email addresses from public GET response (emails only exposed in admin)
+    const publicPlayers = players.map((p) => ({
+      ...p,
+      email: "",
+    }));
+
+    const payload: LeaguePayload = {
+      week: currentWeek,
+      weeks,
+      players: publicPlayers,
+      games,
+      submissions,
+      revealed_picks: revealedPicks,
+      hidden_pick_counts: hiddenPickCounts,
+      leaderboard,
+      season,
+      audit_log: auditLog,
+      reminder_logs: reminderLogs,
+      server_time: new Date(nowMs).toISOString(),
+    };
+
+    return NextResponse.json(payload);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed to load league data";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
