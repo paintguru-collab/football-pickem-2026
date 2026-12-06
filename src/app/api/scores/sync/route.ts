@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 const lastSyncByWeek = new Map<number, number>();
 const COOLDOWN_MS = 45_000;
+const FORCE_COOLDOWN_MS = 10_000;
 
 async function runSync(weekParam?: string | null, force = false) {
   const supabase = getSupabaseAdmin();
@@ -25,7 +26,8 @@ async function runSync(weekParam?: string | null, force = false) {
 
   const now = Date.now();
   const last = lastSyncByWeek.get(weekNumber) || 0;
-  if (!force && now - last < COOLDOWN_MS) {
+  const minGap = force ? FORCE_COOLDOWN_MS : COOLDOWN_MS;
+  if (now - last < minGap) {
     return { weekNumber, updated: 0, cached: true };
   }
   lastSyncByWeek.set(weekNumber, now);

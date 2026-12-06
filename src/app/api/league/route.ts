@@ -184,7 +184,8 @@ export async function GET(req: NextRequest) {
       leaderboard,
       season,
       audit_log: auditLog,
-      reminder_logs: reminderLogs,
+      // Keep reminder logs (which contain email addresses) restricted to authenticated Commissioner endpoints
+      reminder_logs: [],
       server_time: new Date(nowMs).toISOString(),
     };
 

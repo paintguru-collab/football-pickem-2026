@@ -27,6 +27,7 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
   const [adminPassword, setAdminPassword] = useState("");
   const [authed, setAuthed] = useState(false);
   const [adminPlayers, setAdminPlayers] = useState<Player[]>([]);
+  const [adminReminderLogs, setAdminReminderLogs] = useState<LeaguePayload["reminder_logs"]>([]);
   const [subTab, setSubTab] = useState<"players" | "slate" | "games">("players");
   const [busy, setBusy] = useState(false);
 
@@ -64,6 +65,7 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
       } else {
         setAuthed(true);
         setAdminPlayers(json.players || []);
+        setAdminReminderLogs(json.reminder_logs || []);
         onToast("Commissioner mode unlocked.");
       }
     } finally {
@@ -459,11 +461,11 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
               )}
             </div>
 
-            {data.reminder_logs.length > 0 && (
+            {adminReminderLogs.length > 0 && (
               <div className="space-y-1">
                 <div className="text-xs font-semibold text-slate-400">Recent Reminders Sent</div>
                 <div className="divide-y divide-slate-800 border border-slate-800 rounded-lg text-xs">
-                  {data.reminder_logs.slice(0, 5).map((r) => (
+                  {adminReminderLogs.slice(0, 5).map((r) => (
                     <div key={r.id} className="px-3 py-2 flex flex-wrap justify-between gap-2">
                       <span>
                         ✉ ({r.sent_by}) Sent to <strong>{r.recipients.join(", ")}</strong>
