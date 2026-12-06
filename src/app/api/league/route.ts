@@ -20,7 +20,6 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdmin();
     const { searchParams } = new URL(req.url);
     const requestedWeek = searchParams.get("week");
-    const viewerPlayerId = searchParams.get("viewerPlayerId") || "";
 
     const [{ data: weeksData, error: wErr }, { data: playersData, error: pErr }] =
       await Promise.all([
@@ -87,7 +86,8 @@ export async function GET(req: NextRequest) {
 
     const gameMap = new Map(games.map((g) => [g.id, g]));
 
-    // Strictly filter unstarted picks on the server so nobody can peek before kickoff!
+    // Strictly filter unstarted picks on the server so nobody can peek before kickoff
+    // (even by switching the name dropdown or inspecting network requests).
     const revealedPicks: Pick[] = [];
     const hiddenPickCounts: Record<string, number> = {};
 
@@ -95,10 +95,9 @@ export async function GET(req: NextRequest) {
       const g = gameMap.get(pk.game_id);
       if (!g) continue;
       const started = isGameStarted(g, nowMs);
-      if (started || (viewerPlayerId && pk.player_id === viewerPlayerId)) {
+      if (started) {
         revealedPicks.push(pk);
-      }
-      if (!started) {
+      } else {
         hiddenPickCounts[g.id] = (hiddenPickCounts[g.id] || 0) + 1;
       }
     }

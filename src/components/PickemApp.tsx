@@ -404,69 +404,84 @@ export default function PickemApp() {
               </div>
 
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold">
-                    {currentPlayer?.name}&apos;s Week {data.week.week_number} Picks
-                  </h2>
-                  <span className="text-xs text-slate-400">
-                    Other players see each pick once its game kicks off
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {data.revealed_picks
-                    .filter((pk) => pk.player_id === currentPlayer?.id)
-                    .map((pk) => {
-                      const g = data.games.find((x) => x.id === pk.game_id);
-                      if (!g) return null;
-                      const res =
-                        pk.market === "spread"
-                          ? evalSpread(g, pk.selection as SpreadSide)
-                          : evalOU(g, pk.selection as OUSide);
-                      const pts = pointsFor(res, pk.is_best_bet);
-                      const label =
-                        pk.market === "spread"
-                          ? `${pk.selection === "away" ? g.away_team : g.home_team} ${formatSpread(
-                              g,
-                              pk.selection as SpreadSide
-                            )}`
-                          : `${pk.selection === "O" ? "Over" : "Under"} ${g.total}`;
-                      const color =
-                        res === "win"
-                          ? "text-emerald-400"
-                          : res === "loss"
-                          ? "text-rose-400"
-                          : res === "push"
-                          ? "text-amber-300"
-                          : "text-slate-400";
-                      return (
-                        <div
-                          key={`${pk.game_id}:${pk.market}`}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-semibold truncate">
-                              {pk.is_best_bet && (
-                                <span className="text-amber-400 mr-1">★ BB</span>
-                              )}
-                              {label}
-                            </div>
-                            <div className="text-slate-400 truncate">
-                              {g.league} · {g.away_team} @ {g.home_team}
-                            </div>
-                          </div>
-                          <span className={`shrink-0 font-mono font-semibold ${color}`}>
-                            {g.status === "upcoming"
-                              ? new Date(g.commence_time).toLocaleString([], {
-                                  weekday: "short",
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                })
-                              : `${g.status.toUpperCase()} (${pts > 0 ? "+" : ""}${pts})`}
-                          </span>
+                {(() => {
+                  const revealedForPlayer = data.revealed_picks.filter(
+                    (pk) => pk.player_id === currentPlayer?.id
+                  );
+                  const hiddenCount = isCurrentSubmitted
+                    ? Math.max(0, 12 - revealedForPlayer.length)
+                    : 0;
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-sm font-bold">
+                          {currentPlayer?.name}&apos;s Revealed Week {data.week.week_number} Picks ({revealedForPlayer.length})
+                        </h2>
+                        <span className="text-xs text-slate-400">
+                          Unstarted picks stay hidden until each game kicks off
+                        </span>
+                      </div>
+
+                      {hiddenCount > 0 && (
+                        <div className="p-3 rounded-lg border border-dashed border-slate-700 bg-slate-950/60 text-xs text-slate-300">
+                          🔒 <strong>{hiddenCount}</strong> pick{hiddenCount === 1 ? "" : "s"} locked in and hidden until kickoff (keeps everyone&apos;s picks private).
                         </div>
-                      );
-                    })}
-                </div>
+                      )}
+
+                      {revealedForPlayer.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {revealedForPlayer.map((pk) => {
+                            const g = data.games.find((x) => x.id === pk.game_id);
+                            if (!g) return null;
+                            const res =
+                              pk.market === "spread"
+                                ? evalSpread(g, pk.selection as SpreadSide)
+                                : evalOU(g, pk.selection as OUSide);
+                            const pts = pointsFor(res, pk.is_best_bet);
+                            const label =
+                              pk.market === "spread"
+                                ? `${pk.selection === "away" ? g.away_team : g.home_team} ${formatSpread(
+                                    g,
+                                    pk.selection as SpreadSide
+                                  )}`
+                                : `${pk.selection === "O" ? "Over" : "Under"} ${g.total}`;
+                            const color =
+                              res === "win"
+                                ? "text-emerald-400"
+                                : res === "loss"
+                                ? "text-rose-400"
+                                : res === "push"
+                                ? "text-amber-300"
+                                : "text-slate-400";
+                            return (
+                              <div
+                                key={`${pk.game_id}:${pk.market}`}
+                                className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-semibold truncate">
+                                    {pk.is_best_bet && (
+                                      <span className="text-amber-400 mr-1">★ BB</span>
+                                    )}
+                                    {label}
+                                  </div>
+                                  <div className="text-slate-400 truncate">
+                                    {g.league} · {g.away_team} @ {g.home_team}
+                                  </div>
+                                </div>
+                                <span className={`shrink-0 font-mono font-semibold ${color}`}>
+                                  {g.status === "live"
+                                    ? `LIVE (${pts > 0 ? "+" : ""}${pts})`
+                                    : `${g.status.toUpperCase()} (${pts > 0 ? "+" : ""}${pts})`}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </>
           ) : (
