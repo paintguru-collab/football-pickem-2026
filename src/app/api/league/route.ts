@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const leaderboard = computeLeaderboard(players, games, allPicks, submissions, nowMs);
+    let leaderboard = computeLeaderboard(players, games, allPicks, submissions, nowMs);
 
     // Build Season Standings (historical verified scores + live current week)
     const histByPlayer = new Map<string, Record<number, number>>();
@@ -112,6 +112,26 @@ export async function GET(req: NextRequest) {
       const pts = Number(row.points) || 0;
       if (!histByPlayer.has(pid)) histByPlayer.set(pid, {});
       histByPlayer.get(pid)![wn] = pts;
+    }
+
+    // For completed historical weeks (like Week 5 or Week 12 where the game-level
+    // scoring tab wasn't present in the workbook), use the verified Season Totals
+    // weekly score on the weekly leaderboard so standings & winners match 100%.
+    if (currentWeek.status === "completed") {
+      leaderboard = leaderboard
+        .map((row) => {
+          const verified = histByPlayer.get(row.player_id)?.[weekNumber];
+          if (verified !== undefined) {
+            return { ...row, live_pts: verified, final_pts: verified };
+          }
+          return row;
+        })
+        .sort(
+          (a, b) =>
+            b.live_pts - a.live_pts ||
+            b.final_pts - a.final_pts ||
+            a.player_name.localeCompare(b.player_name)
+        );
     }
 
     const liveByPlayer = new Map(leaderboard.map((l) => [l.player_id, l.live_pts]));
