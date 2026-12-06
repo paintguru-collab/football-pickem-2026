@@ -165,7 +165,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(payload);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to load league data";
+    const msg =
+      err instanceof Error
+        ? err.message
+        : typeof err === "object" && err !== null && "message" in err
+        ? String((err as { message: unknown }).message)
+        : "Failed to load league data";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
