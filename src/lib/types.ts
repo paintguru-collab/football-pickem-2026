@@ -88,6 +88,8 @@ export interface LeaderboardRow {
   commish_edited: boolean;
   live_pts: number;
   final_pts: number;
+  max_pts: number;
+  remaining_picks: number;
   wins: number;
   losses: number;
   pushes: number;

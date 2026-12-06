@@ -84,6 +84,8 @@ export function computeLeaderboard(
 
     let livePts = 0;
     let finalPts = 0;
+    let remainingMaxPts = 0;
+    let remainingPicks = 0;
     let finalWins = 0;
     let finalLosses = 0;
     let finalPushes = 0;
@@ -109,11 +111,15 @@ export function computeLeaderboard(
         if (outcome === "win") finalWins++;
         else if (outcome === "loss") finalLosses++;
         else if (outcome === "push") finalPushes++;
-      } else if (g.status === "live") {
-        livePts += pts;
-        if (outcome === "win") liveWins++;
-        else if (outcome === "loss") liveLosses++;
-        else if (outcome === "push") livePushes++;
+      } else {
+        remainingPicks++;
+        remainingMaxPts += pk.is_best_bet ? 3 : 2;
+        if (g.status === "live") {
+          livePts += pts;
+          if (outcome === "win") liveWins++;
+          else if (outcome === "loss") liveLosses++;
+          else if (outcome === "push") livePushes++;
+        }
       }
 
       if (pk.is_best_bet) {
@@ -131,6 +137,8 @@ export function computeLeaderboard(
       commish_edited: Boolean(sub?.commish_edited),
       live_pts: livePts,
       final_pts: finalPts,
+      max_pts: finalPts + remainingMaxPts,
+      remaining_picks: remainingPicks,
       wins: finalWins + liveWins,
       losses: finalLosses + liveLosses,
       pushes: finalPushes + livePushes,

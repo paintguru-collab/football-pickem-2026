@@ -122,7 +122,13 @@ export async function GET(req: NextRequest) {
         .map((row) => {
           const verified = histByPlayer.get(row.player_id)?.[weekNumber];
           if (verified !== undefined) {
-            return { ...row, live_pts: verified, final_pts: verified };
+            return {
+              ...row,
+              live_pts: verified,
+              final_pts: verified,
+              max_pts: verified,
+              remaining_picks: 0,
+            };
           }
           return row;
         })

@@ -792,6 +792,9 @@ export default function PickemApp() {
                     <th className="px-3 py-2">Status</th>
                     <th className="px-3 py-2 text-right">Live Proj.</th>
                     <th className="px-3 py-2 text-right">Final</th>
+                    <th className="px-3 py-2 text-right" title="Max possible points if all remaining live & upcoming picks (including Best Bet) win">
+                      Max Poss.
+                    </th>
                     <th className="px-3 py-2 text-right">Final W-L-P</th>
                     <th className="px-3 py-2 text-right">Live W-L-P</th>
                     <th className="px-3 py-2 text-right">Best Bet</th>
@@ -845,6 +848,12 @@ export default function PickemApp() {
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
                           {row.final_pts}
+                        </td>
+                        <td
+                          className="px-3 py-2 text-right font-mono tabular-nums text-emerald-300"
+                          title={`${row.remaining_picks} non-final pick(s) remaining`}
+                        >
+                          {row.submitted ? row.max_pts : "—"}
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-200">
                           {row.final_wins}-{row.final_losses}-{row.final_pushes}
@@ -1324,8 +1333,9 @@ export default function PickemApp() {
                     {row?.player_name || "Player"} — Week {data.week.week_number} Picks
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Live Proj: <strong className="text-blue-400">{row?.live_pts ?? 0} pts</strong> · Final:{" "}
-                    <strong>{row?.final_pts ?? 0}</strong> · Final W-L-P:{" "}
+                    Live Proj: <strong className="text-blue-400">{row?.live_pts ?? 0}</strong> · Final:{" "}
+                    <strong>{row?.final_pts ?? 0}</strong> · Max:{" "}
+                    <strong className="text-emerald-300">{row?.max_pts ?? 0}</strong> · Final W-L-P:{" "}
                     <strong className="font-mono">
                       {row?.final_wins ?? 0}-{row?.final_losses ?? 0}-{row?.final_pushes ?? 0}
                     </strong>{" "}
