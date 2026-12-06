@@ -10,7 +10,27 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const weekNumber = Number(body.week_number);
+    const weekNumber = Number(body.week_number) || 13;
+
+    if (body.test_only) {
+      const target = process.env.GMAIL_FROM || process.env.GMAIL_USER || "";
+      if (!target) {
+        return NextResponse.json(
+          { error: "GMAIL_USER is not configured in Vercel environment variables." },
+          { status: 400 }
+        );
+      }
+      const result = await sendPickReminderEmails({
+        weekNumber,
+        recipients: [{ name: "Commissioner (Test)", email: target }],
+      });
+      return NextResponse.json({
+        ok: true,
+        ...result,
+        message: `Test email sent from ${target} to ${target}!`,
+      });
+    }
+
     if (!weekNumber) {
       return NextResponse.json({ error: "Missing week_number" }, { status: 400 });
     }

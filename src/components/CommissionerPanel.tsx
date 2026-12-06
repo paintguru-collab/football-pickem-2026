@@ -112,6 +112,25 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
     }
   }
 
+  async function handleSendTestEmail() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/reminders", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ week_number: data.week.week_number, test_only: true }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        onToast(j.error || "Test email failed");
+      } else {
+        onToast(j.message || "Test email sent! Check your inbox.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleUnlock(player: Player) {
     const reason =
       window.prompt(
@@ -406,13 +425,22 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
                   Sends from your Gmail account via App Password to pending players only. Automated cron also runs Sat 10 AM &amp; Sun 11 AM ET.
                 </p>
               </div>
-              <button
-                onClick={handleSendReminders}
-                disabled={busy || pendingPlayers.length === 0}
-                className="text-xs px-3.5 py-2 rounded-lg font-semibold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500 cursor-pointer transition"
-              >
-                ✉ Send Reminder to Pending ({pendingPlayers.length})
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleSendTestEmail}
+                  disabled={busy}
+                  className="text-xs px-3 py-2 rounded-lg font-medium border border-slate-700 hover:border-blue-500 text-slate-200 cursor-pointer disabled:opacity-50 transition"
+                >
+                  🧪 Send Test Email to Me
+                </button>
+                <button
+                  onClick={handleSendReminders}
+                  disabled={busy || pendingPlayers.length === 0}
+                  className="text-xs px-3.5 py-2 rounded-lg font-semibold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500 cursor-pointer transition"
+                >
+                  ✉ Send Reminder to Pending ({pendingPlayers.length})
+                </button>
+              </div>
             </div>
 
             <div className="text-xs bg-slate-950 border border-slate-800 rounded-lg p-3">
