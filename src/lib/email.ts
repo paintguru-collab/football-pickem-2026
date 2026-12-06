@@ -6,6 +6,7 @@ export async function sendPickReminderEmails(opts: {
 }): Promise<{ sent: string[]; skipped: string[] }> {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD;
+  const fromEmail = process.env.GMAIL_FROM || user;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://your-league.vercel.app";
 
   if (!user || !pass) {
@@ -27,7 +28,8 @@ export async function sendPickReminderEmails(opts: {
     }
 
     await transporter.sendMail({
-      from: `"2026 Football Pick'em" <${user}>`,
+      from: `"2026 Football Pick'em" <${fromEmail}>`,
+      replyTo: fromEmail,
       to: r.email,
       subject: `🏈 Reminder: Week ${opts.weekNumber} Football Picks Not In Yet!`,
       text: [
@@ -75,6 +77,7 @@ export async function sendPickConfirmationEmail(opts: {
 }): Promise<boolean> {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD;
+  const fromEmail = process.env.GMAIL_FROM || user;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://football-pickem-2026.vercel.app";
 
   if (!user || !pass) return false;
@@ -107,7 +110,8 @@ export async function sendPickConfirmationEmail(opts: {
     .join("");
 
   await transporter.sendMail({
-    from: `"2026 Football Pick'em" <${user}>`,
+    from: `"2026 Football Pick'em" <${fromEmail}>`,
+    replyTo: fromEmail,
     to: email,
     subject: `🏈 Week ${opts.weekNumber} Picks Confirmed (${opts.playerName})`,
     text: [
