@@ -5,7 +5,10 @@ import type { Game } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-async function runSync(weekParam?: string | null) {
+const lastSyncByWeek = new Map<number, number>();
+const COOLDOWN_MS = 45_000;
+
+async function runSync(weekParam?: string | null, force = false) {
   const supabase = getSupabaseAdmin();
 
   let weekNumber = weekParam ? parseInt(weekParam, 10) : 0;
@@ -19,6 +22,13 @@ async function runSync(weekParam?: string | null) {
       .maybeSingle();
     weekNumber = openWeek?.week_number || 13;
   }
+
+  const now = Date.now();
+  const last = lastSyncByWeek.get(weekNumber) || 0;
+  if (!force && now - last < COOLDOWN_MS) {
+    return { weekNumber, updated: 0, cached: true };
+  }
+  lastSyncByWeek.set(weekNumber, now);
 
   const { data: gamesData, error } = await supabase
     .from("games")
@@ -50,7 +60,8 @@ async function runSync(weekParam?: string | null) {
 export async function POST(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const result = await runSync(searchParams.get("week"));
+    const force = searchParams.get("force") === "1";
+    const result = await runSync(searchParams.get("week"), force);
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Score sync failed";

@@ -76,20 +76,26 @@ export default function PickemApp() {
     loadLeague(selectedWeek, selectedPlayerId);
   }, [selectedWeek, selectedPlayerId, loadLeague]);
 
-  // Auto-refresh every 90s on Live Board
+  // Auto-sync live ESPN scores + refresh every 90s while on Live Board for an open week
   useEffect(() => {
-    if (tab !== "board") return;
-    const id = setInterval(() => {
-      loadLeague(selectedWeek, selectedPlayerId);
+    if (tab !== "board" || !data || data.week.status !== "open") return;
+    const wk = data.week.week_number;
+    const id = setInterval(async () => {
+      try {
+        await fetch(`/api/scores/sync?week=${wk}`, { method: "POST" });
+      } catch {
+        // ignore transient network errors on background poll
+      }
+      await loadLeague(wk, selectedPlayerId);
     }, 90_000);
     return () => clearInterval(id);
-  }, [tab, selectedWeek, selectedPlayerId, loadLeague]);
+  }, [tab, data?.week.week_number, data?.week.status, selectedPlayerId, loadLeague]);
 
   async function handleSyncScores() {
     if (!data) return;
     setSyncing(true);
     try {
-      const res = await fetch(`/api/scores/sync?week=${data.week.week_number}`, {
+      const res = await fetch(`/api/scores/sync?week=${data.week.week_number}&force=1`, {
         method: "POST",
       });
       const j = await res.json();
