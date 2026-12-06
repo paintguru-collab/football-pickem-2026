@@ -59,6 +59,7 @@ export interface ScoreUpdate {
   home_score: number;
   clock: string;
   espn_event_id: string;
+  commence_time?: string;
 }
 
 export async function fetchLiveScoreUpdates(games: Game[]): Promise<ScoreUpdate[]> {
@@ -107,6 +108,7 @@ export async function fetchLiveScoreUpdates(games: Game[]): Promise<ScoreUpdate[
       home_score: parseInt(home?.score || "0", 10) || 0,
       clock: match.status?.type?.shortDetail || (status === "final" ? "Final" : ""),
       espn_event_id: match.id,
+      commence_time: match.date || undefined,
     });
   }
 

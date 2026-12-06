@@ -33,16 +33,15 @@ async function runSync(weekParam?: string | null) {
 
   const updates = await fetchLiveScoreUpdates(games);
   for (const u of updates) {
-    await supabase
-      .from("games")
-      .update({
-        status: u.status,
-        away_score: u.away_score,
-        home_score: u.home_score,
-        clock: u.clock,
-        espn_event_id: u.espn_event_id,
-      })
-      .eq("id", u.id);
+    const patch: Record<string, unknown> = {
+      status: u.status,
+      away_score: u.away_score,
+      home_score: u.home_score,
+      clock: u.clock,
+      espn_event_id: u.espn_event_id,
+    };
+    if (u.commence_time) patch.commence_time = u.commence_time;
+    await supabase.from("games").update(patch).eq("id", u.id);
   }
 
   return { weekNumber, updated: updates.length };

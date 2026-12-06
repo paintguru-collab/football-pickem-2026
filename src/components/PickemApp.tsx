@@ -940,8 +940,10 @@ export default function PickemApp() {
                           <span className="text-xs font-semibold text-rose-400">
                             ● LIVE · {g.clock}
                           </span>
-                        ) : (
+                        ) : g.status === "final" ? (
                           <span className="text-xs font-semibold text-emerald-400">FINAL</span>
+                        ) : (
+                          <span className="text-xs font-semibold text-amber-400">PRE-GAME</span>
                         )}
                       </div>
 
