@@ -91,6 +91,12 @@ export interface LeaderboardRow {
   wins: number;
   losses: number;
   pushes: number;
+  final_wins: number;
+  final_losses: number;
+  final_pushes: number;
+  live_wins: number;
+  live_losses: number;
+  live_pushes: number;
   best_bet_status: string;
 }
 

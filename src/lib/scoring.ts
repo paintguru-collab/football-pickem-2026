@@ -84,9 +84,12 @@ export function computeLeaderboard(
 
     let livePts = 0;
     let finalPts = 0;
-    let wins = 0;
-    let losses = 0;
-    let pushes = 0;
+    let finalWins = 0;
+    let finalLosses = 0;
+    let finalPushes = 0;
+    let liveWins = 0;
+    let liveLosses = 0;
+    let livePushes = 0;
     const bbStatuses: string[] = [];
 
     for (const pk of pPicks) {
@@ -102,12 +105,15 @@ export function computeLeaderboard(
 
       if (g.status === "final") {
         finalPts += pts;
-      }
-      if (g.status === "final" || g.status === "live") {
         livePts += pts;
-        if (outcome === "win") wins++;
-        else if (outcome === "loss") losses++;
-        else if (outcome === "push") pushes++;
+        if (outcome === "win") finalWins++;
+        else if (outcome === "loss") finalLosses++;
+        else if (outcome === "push") finalPushes++;
+      } else if (g.status === "live") {
+        livePts += pts;
+        if (outcome === "win") liveWins++;
+        else if (outcome === "loss") liveLosses++;
+        else if (outcome === "push") livePushes++;
       }
 
       if (pk.is_best_bet) {
@@ -125,9 +131,15 @@ export function computeLeaderboard(
       commish_edited: Boolean(sub?.commish_edited),
       live_pts: livePts,
       final_pts: finalPts,
-      wins,
-      losses,
-      pushes,
+      wins: finalWins + liveWins,
+      losses: finalLosses + liveLosses,
+      pushes: finalPushes + livePushes,
+      final_wins: finalWins,
+      final_losses: finalLosses,
+      final_pushes: finalPushes,
+      live_wins: liveWins,
+      live_losses: liveLosses,
+      live_pushes: livePushes,
       best_bet_status: bbStatuses.length ? bbStatuses.join(" / ") : "None",
     };
   });

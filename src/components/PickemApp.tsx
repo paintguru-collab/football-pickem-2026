@@ -792,7 +792,8 @@ export default function PickemApp() {
                     <th className="px-3 py-2">Status</th>
                     <th className="px-3 py-2 text-right">Live Proj.</th>
                     <th className="px-3 py-2 text-right">Final</th>
-                    <th className="px-3 py-2 text-right">W-L-P</th>
+                    <th className="px-3 py-2 text-right">Final W-L-P</th>
+                    <th className="px-3 py-2 text-right">Live W-L-P</th>
                     <th className="px-3 py-2 text-right">Best Bet</th>
                   </tr>
                 </thead>
@@ -800,6 +801,8 @@ export default function PickemApp() {
                   {data.leaderboard.map((row, idx) => {
                     const isLeader = row.submitted && row.live_pts === topLive && topLive > 0;
                     const hl = highlightPlayerId === row.player_id;
+                    const hasLiveGames =
+                      row.live_wins + row.live_losses + row.live_pushes > 0;
                     return (
                       <tr
                         key={row.player_id}
@@ -840,11 +843,21 @@ export default function PickemApp() {
                         <td className="px-3 py-2 text-right font-mono tabular-nums font-bold text-sm text-blue-400">
                           {row.live_pts}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-400">
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-300">
                           {row.final_pts}
                         </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-200">
+                          {row.final_wins}-{row.final_losses}-{row.final_pushes}
+                        </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">
-                          {row.wins}-{row.losses}-{row.pushes}
+                          {hasLiveGames ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                              <span className="text-[10px]">●</span>
+                              {row.live_wins}-{row.live_losses}-{row.live_pushes}
+                            </span>
+                          ) : (
+                            <span className="text-slate-600">—</span>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right font-mono">{row.best_bet_status}</td>
                       </tr>
@@ -1312,11 +1325,15 @@ export default function PickemApp() {
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Live Proj: <strong className="text-blue-400">{row?.live_pts ?? 0} pts</strong> · Final:{" "}
-                    <strong>{row?.final_pts ?? 0}</strong> · Record:{" "}
+                    <strong>{row?.final_pts ?? 0}</strong> · Final W-L-P:{" "}
                     <strong className="font-mono">
-                      {row?.wins ?? 0}-{row?.losses ?? 0}-{row?.pushes ?? 0}
+                      {row?.final_wins ?? 0}-{row?.final_losses ?? 0}-{row?.final_pushes ?? 0}
                     </strong>{" "}
-                    · Best Bet: <strong className="font-mono">{row?.best_bet_status ?? "None"}</strong>
+                    · Live:{" "}
+                    <strong className="font-mono text-rose-300">
+                      {row?.live_wins ?? 0}-{row?.live_losses ?? 0}-{row?.live_pushes ?? 0}
+                    </strong>{" "}
+                    · BB: <strong className="font-mono">{row?.best_bet_status ?? "None"}</strong>
                   </p>
                 </div>
                 <button
