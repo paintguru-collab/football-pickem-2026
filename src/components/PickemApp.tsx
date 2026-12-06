@@ -236,7 +236,11 @@ export default function PickemApp() {
       } else {
         setShowConfirm(false);
         setDraft({});
-        showToast("Your 12 picks are locked in! They will reveal on the Live Board at kickoff.");
+        showToast(
+          j.emailed
+            ? "Your 12 picks are locked in and a summary was emailed to you!"
+            : "Your 12 picks are locked in! They will reveal on the Live Board at kickoff."
+        );
         await loadLeague(data.week.week_number, selectedPlayerId);
       }
     } finally {

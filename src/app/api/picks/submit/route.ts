@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { isGameStarted } from "@/lib/scoring";
-import type { Game, Week } from "@/lib/types";
+import { formatSpread, isGameStarted } from "@/lib/scoring";
+import { sendPickConfirmationEmail } from "@/lib/email";
+import type { Game, Player, Week } from "@/lib/types";
 
 interface IncomingPick {
   game_id: string;
@@ -29,18 +30,21 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseAdmin();
 
-    const [{ data: weekData }, { data: existingSub }, { data: gamesData }] = await Promise.all([
-      supabase.from("weeks").select("*").eq("week_number", weekNumber).single(),
-      supabase
-        .from("submissions")
-        .select("*")
-        .eq("week_number", weekNumber)
-        .eq("player_id", playerId)
-        .maybeSingle(),
-      supabase.from("games").select("*").eq("week_number", weekNumber),
-    ]);
+    const [{ data: weekData }, { data: existingSub }, { data: gamesData }, { data: playerData }] =
+      await Promise.all([
+        supabase.from("weeks").select("*").eq("week_number", weekNumber).single(),
+        supabase
+          .from("submissions")
+          .select("*")
+          .eq("week_number", weekNumber)
+          .eq("player_id", playerId)
+          .maybeSingle(),
+        supabase.from("games").select("*").eq("week_number", weekNumber),
+        supabase.from("players").select("*").eq("id", playerId).maybeSingle(),
+      ]);
 
     const week = weekData as Week | null;
+    const player = playerData as Player | null;
     if (!week || week.status !== "open") {
       return NextResponse.json(
         { error: `Week ${weekNumber} is not currently open for picks.` },
@@ -136,7 +140,43 @@ export async function POST(req: NextRequest) {
     );
     if (subErr) throw subErr;
 
-    return NextResponse.json({ ok: true, count: rows.length });
+    // Send confirmation receipt email (best-effort — never fails the pick submission)
+    let emailed = false;
+    if (player?.email) {
+      try {
+        const emailPicks = picks
+          .map((pk) => {
+            const g = gameMap.get(pk.game_id)!;
+            const pickLabel =
+              pk.market === "spread"
+                ? `${pk.selection === "away" ? g.away_team : g.home_team} ${formatSpread(
+                    g,
+                    pk.selection as "away" | "home"
+                  )}`
+                : `${pk.selection === "O" ? "Over" : "Under"} ${g.total}`;
+            return {
+              league: g.league,
+              matchup: `${g.away_team} @ ${g.home_team}`,
+              pickLabel,
+              isBestBet: Boolean(pk.is_best_bet),
+              kickoff: g.commence_time,
+              sortOrder: g.sort_order,
+            };
+          })
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+
+        emailed = await sendPickConfirmationEmail({
+          weekNumber,
+          playerName: player.name,
+          playerEmail: player.email,
+          picks: emailPicks,
+        });
+      } catch (emailErr) {
+        console.error("Failed to send pick confirmation email:", emailErr);
+      }
+    }
+
+    return NextResponse.json({ ok: true, count: rows.length, emailed });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to submit picks";
     return NextResponse.json({ error: msg }, { status: 500 });
