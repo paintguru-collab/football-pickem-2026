@@ -38,6 +38,19 @@ export default function PickemApp() {
   // Local draft picks for current player
   const [draft, setDraft] = useState<Record<string, DraftEntry>>({});
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<
+    (Event & { prompt: () => Promise<void> }) | null
+  >(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as Event & { prompt: () => Promise<void> });
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -319,13 +332,21 @@ export default function PickemApp() {
             </p>
           </div>
 
-          <button
-            onClick={handleSyncScores}
-            disabled={syncing}
-            className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium cursor-pointer disabled:opacity-50"
-          >
-            {syncing ? "Syncing ESPN..." : "↻ Refresh Live Scores"}
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => setShowInstallModal(true)}
+              className="text-xs px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-medium cursor-pointer"
+            >
+              📱 Add to Phone
+            </button>
+            <button
+              onClick={handleSyncScores}
+              disabled={syncing}
+              className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium cursor-pointer disabled:opacity-50"
+            >
+              {syncing ? "Syncing ESPN..." : "↻ Refresh Live Scores"}
+            </button>
+          </div>
         </div>
 
         {/* Navigation Tabs */}
@@ -1435,6 +1456,96 @@ export default function PickemApp() {
           </div>
         );
       })()}
+
+      {/* ==================== ADD TO HOME SCREEN MODAL ==================== */}
+      {showInstallModal && (
+        <div
+          onClick={() => setShowInstallModal(false)}
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/apple-touch-icon.png"
+                  alt="Pick'em 26 App Icon"
+                  className="w-12 h-12 rounded-xl border border-slate-700 shadow"
+                />
+                <div>
+                  <h2 className="text-base font-bold">Add Pick&apos;em 26 to Your Phone</h2>
+                  <p className="text-xs text-slate-400">
+                    Opens full-screen like a native app with this icon
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowInstallModal(false)}
+                className="text-xs px-2.5 py-1 rounded-lg border border-slate-700 hover:border-slate-500 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {deferredPrompt && (
+              <button
+                onClick={async () => {
+                  await deferredPrompt.prompt();
+                  setDeferredPrompt(null);
+                  setShowInstallModal(false);
+                }}
+                className="w-full text-xs font-semibold py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              >
+                ⬇ Install App Now (1-Tap)
+              </button>
+            )}
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+                <div className="font-bold text-slate-100">iPhone / iPad (Safari)</div>
+                <ol className="list-decimal list-inside space-y-1 text-slate-300">
+                  <li>
+                    Open this site in <strong>Safari</strong> (not inside a text/email preview).
+                  </li>
+                  <li>
+                    Tap the <strong>Share</strong> button (<span className="font-mono">⬆️</span>) at the bottom of Safari.
+                  </li>
+                  <li>
+                    Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
+                  </li>
+                </ol>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+                <div className="font-bold text-slate-100">Android (Chrome)</div>
+                <ol className="list-decimal list-inside space-y-1 text-slate-300">
+                  <li>
+                    Open this site in <strong>Chrome</strong>.
+                  </li>
+                  <li>
+                    Tap the <strong>⋮</strong> menu in the top-right corner.
+                  </li>
+                  <li>
+                    Tap <strong>Add to Home screen</strong> (or <strong>Install app</strong>) and confirm.
+                  </li>
+                </ol>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowInstallModal(false)}
+                className="text-xs px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
