@@ -33,6 +33,7 @@ export default function PickemApp() {
   const [leagueFilter, setLeagueFilter] = useState<"ALL" | "NFL" | "NCAA" | "OPEN">("ALL");
   const [boardFilter, setBoardFilter] = useState<"ALL" | "REVEALED" | "LIVE" | "UPCOMING">("ALL");
   const [highlightPlayerId, setHighlightPlayerId] = useState<string>("");
+  const [inspectPlayerId, setInspectPlayerId] = useState<string | null>(null);
 
   // Local draft picks for current player
   const [draft, setDraft] = useState<Record<string, DraftEntry>>({});
@@ -764,7 +765,7 @@ export default function PickemApp() {
             <div className="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold">Week {data.week.week_number} Live Leaderboard</h2>
               <span className="text-xs text-slate-400">
-                Picks automatically reveal at kickoff · Auto-refreshes every 90s
+                Click any player to view their revealed picks · Auto-refreshes every 90s
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -785,12 +786,22 @@ export default function PickemApp() {
                     const isLeader = row.submitted && row.live_pts === topLive && topLive > 0;
                     const hl = highlightPlayerId === row.player_id;
                     return (
-                      <tr key={row.player_id} className={hl ? "bg-blue-500/10" : ""}>
+                      <tr
+                        key={row.player_id}
+                        className={`hover:bg-slate-800/50 transition ${hl ? "bg-blue-500/10" : ""}`}
+                      >
                         <td className="px-3 py-2 font-mono tabular-nums text-slate-400">
                           {idx + 1}
                         </td>
                         <td className="px-3 py-2 font-semibold">
-                          {row.player_name} {isLeader && <span className="ml-1">🏆</span>}
+                          <button
+                            onClick={() => setInspectPlayerId(row.player_id)}
+                            className="text-left hover:text-blue-400 hover:underline cursor-pointer"
+                            title={`View ${row.player_name}'s revealed picks`}
+                          >
+                            {row.player_name}
+                          </button>
+                          {isLeader && <span className="ml-1">🏆</span>}
                           {row.commish_edited && (
                             <button
                               onClick={() => setTab("audit")}
@@ -1241,6 +1252,141 @@ export default function PickemApp() {
           </div>
         </div>
       )}
+
+      {/* ==================== PLAYER REVEALED PICKS MODAL ==================== */}
+      {inspectPlayerId && (() => {
+        const row = data.leaderboard.find((r) => r.player_id === inspectPlayerId);
+        const pPicks = data.revealed_picks
+          .filter((pk) => {
+            if (pk.player_id !== inspectPlayerId) return false;
+            const g = data.games.find((x) => x.id === pk.game_id);
+            return g ? isGameStarted(g, nowMs) : false;
+          })
+          .map((pk) => {
+            const g = data.games.find((x) => x.id === pk.game_id)!;
+            const res =
+              pk.market === "spread"
+                ? evalSpread(g, pk.selection as SpreadSide)
+                : evalOU(g, pk.selection as OUSide);
+            const pts = pointsFor(res, pk.is_best_bet);
+            const pickLabel =
+              pk.market === "spread"
+                ? `${pk.selection === "away" ? g.away_team : g.home_team} ${formatSpread(
+                    g,
+                    pk.selection as SpreadSide
+                  )}`
+                : `${pk.selection === "O" ? "Over" : "Under"} ${g.total}`;
+            return { pk, g, res, pts, pickLabel };
+          });
+
+        const hiddenRemaining = row?.submitted ? Math.max(0, 12 - pPicks.length) : 0;
+
+        return (
+          <div
+            onClick={() => setInspectPlayerId(null)}
+            className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl"
+            >
+              <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold">
+                    {row?.player_name || "Player"} — Week {data.week.week_number} Picks
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Live Proj: <strong className="text-blue-400">{row?.live_pts ?? 0} pts</strong> · Final:{" "}
+                    <strong>{row?.final_pts ?? 0}</strong> · Record:{" "}
+                    <strong className="font-mono">
+                      {row?.wins ?? 0}-{row?.losses ?? 0}-{row?.pushes ?? 0}
+                    </strong>{" "}
+                    · Best Bet: <strong className="font-mono">{row?.best_bet_status ?? "None"}</strong>
+                  </p>
+                </div>
+                <button
+                  onClick={() => setInspectPlayerId(null)}
+                  className="text-xs px-2.5 py-1 rounded-lg border border-slate-700 hover:border-slate-500 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto space-y-2 flex-1">
+                {pPicks.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-slate-400">
+                    {row?.submitted
+                      ? "None of this player's picked games have kicked off yet."
+                      : "This player hasn't submitted picks yet."}
+                  </div>
+                ) : (
+                  pPicks.map(({ pk, g, res, pts, pickLabel }) => {
+                    const badgeCls =
+                      res === "win"
+                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                        : res === "push"
+                        ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                        : res === "loss"
+                        ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                        : "bg-slate-800 text-slate-300 border-slate-700";
+
+                    return (
+                      <div
+                        key={`${pk.game_id}:${pk.market}`}
+                        className="p-2.5 rounded-lg border border-slate-800 bg-slate-950/70 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">
+                            {pk.is_best_bet && (
+                              <span className="text-amber-400 mr-1">★ BB</span>
+                            )}
+                            {pickLabel}
+                          </div>
+                          <div className="text-slate-400 truncate mt-0.5">
+                            {g.league} · {g.away_team} {g.away_score} @ {g.home_team} {g.home_score} ·{" "}
+                            <span className={g.status === "live" ? "text-rose-400 font-semibold" : ""}>
+                              {g.status === "live" ? `LIVE ${g.clock}` : g.status.toUpperCase()}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono font-bold px-2 py-1 rounded-md border ${badgeCls}`}
+                        >
+                          {pts > 0 ? `+${pts}` : pts}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+
+                {hiddenRemaining > 0 && (
+                  <div className="mt-2 p-2.5 rounded-lg border border-dashed border-slate-800 bg-slate-950/40 text-xs text-slate-400 text-center">
+                    🔒 {hiddenRemaining} more pick{hiddenRemaining === 1 ? "" : "s"} hidden until kickoff
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+                <button
+                  onClick={() => {
+                    setHighlightPlayerId(inspectPlayerId);
+                    setInspectPlayerId(null);
+                  }}
+                  className="text-xs px-3 py-1.5 rounded-lg border border-blue-500/50 text-blue-400 hover:bg-blue-600 hover:text-white transition cursor-pointer"
+                >
+                  Highlight on Game Cards
+                </button>
+                <button
+                  onClick={() => setInspectPlayerId(null)}
+                  className="text-xs px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
