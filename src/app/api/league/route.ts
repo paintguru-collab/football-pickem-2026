@@ -53,8 +53,9 @@ export async function GET(req: NextRequest) {
       { data: subsData },
       { data: picksData },
       { data: auditData },
-      { data: remData },
       { data: histData },
+      { data: modernGamesData },
+      { data: modernPicksData },
     ] = await Promise.all([
       supabase
         .from("games")
@@ -68,20 +69,15 @@ export async function GET(req: NextRequest) {
         .select("*")
         .eq("week_number", weekNumber)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("reminder_logs")
-        .select("*")
-        .eq("week_number", weekNumber)
-        .order("created_at", { ascending: false })
-        .limit(10),
       supabase.from("historical_weekly_scores").select("*"),
+      supabase.from("games").select("*").gte("week_number", 13),
+      supabase.from("picks").select("*").gte("week_number", 13),
     ]);
 
     const games = (gamesData || []) as Game[];
     const submissions = (subsData || []) as Submission[];
     const allPicks = (picksData || []) as Pick[];
     const auditLog = (auditData || []) as AuditEntry[];
-    const reminderLogs = (remData || []) as ReminderLog[];
     const nowMs = Date.now();
 
     const gameMap = new Map(games.map((g) => [g.id, g]));
@@ -104,7 +100,7 @@ export async function GET(req: NextRequest) {
 
     let leaderboard = computeLeaderboard(players, games, allPicks, submissions, nowMs);
 
-    // Build Season Standings (historical verified scores + live current week)
+    // Build Season Standings (historical verified scores for Wk 1-12 + live/computed scores for Wk 13+)
     const histByPlayer = new Map<string, Record<number, number>>();
     for (const row of histData || []) {
       const pid = row.player_id as string;
@@ -112,6 +108,22 @@ export async function GET(req: NextRequest) {
       const pts = Number(row.points) || 0;
       if (!histByPlayer.has(pid)) histByPlayer.set(pid, {});
       histByPlayer.get(pid)![wn] = pts;
+    }
+
+    // Auto-compute weekly points for Weeks 13+ directly from games & picks
+    const modernGames = (modernGamesData || []) as Game[];
+    const modernPicks = (modernPicksData || []) as Pick[];
+    const modernWeeks = Array.from(new Set(modernGames.map((g) => g.week_number)));
+    for (const mw of modernWeeks) {
+      const wg = modernGames.filter((g) => g.week_number === mw);
+      const wp = modernPicks.filter((p) => p.week_number === mw);
+      const wBoard = computeLeaderboard(players, wg, wp, [], nowMs);
+      for (const r of wBoard) {
+        if (!histByPlayer.has(r.player_id)) histByPlayer.set(r.player_id, {});
+        if (histByPlayer.get(r.player_id)![mw] === undefined) {
+          histByPlayer.get(r.player_id)![mw] = r.live_pts;
+        }
+      }
     }
 
     // For completed historical weeks (like Week 5 or Week 12 where the game-level
