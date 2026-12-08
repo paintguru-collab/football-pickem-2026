@@ -345,6 +345,29 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
     }
   }
 
+  async function handleWeekStatusChange(newStatus: "draft" | "open" | "completed") {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/week-status", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          week_number: data.week.week_number,
+          status: newStatus,
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        onToast(j.error || "Failed to update week status");
+      } else {
+        onToast(`Week ${data.week.week_number} marked as ${newStatus.toUpperCase()}.`);
+        await onRefresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!authed) {
     return (
       <section className="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
@@ -393,27 +416,45 @@ export default function CommissionerPanel({ data, onRefresh, onToast }: Props) {
 
   return (
     <section className="space-y-4">
-      {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            ["players", "Players, Emails & Pick Edits"],
-            ["slate", "Tuesday Slate Builder (Odds API)"],
-            ["games", `Week ${data.week.week_number} Score Overrides`],
-          ] as const
-        ).map(([k, lbl]) => (
-          <button
-            key={k}
-            onClick={() => setSubTab(k)}
-            className={`text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer ${
-              subTab === k
-                ? "bg-blue-600 border-blue-500 text-white"
-                : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600"
-            }`}
+      {/* Sub-navigation + Week Status Control */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              ["players", "Players, Emails & Pick Edits"],
+              ["slate", "Tuesday Slate Builder (Odds API)"],
+              ["games", `Week ${data.week.week_number} Score Overrides`],
+            ] as const
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              onClick={() => setSubTab(k)}
+              className={`text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                subTab === k
+                  ? "bg-blue-600 border-blue-500 text-white"
+                  : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600"
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5">
+          <span className="text-slate-400">Week {data.week.week_number} Status:</span>
+          <select
+            value={data.week.status}
+            disabled={busy}
+            onChange={(e) =>
+              handleWeekStatusChange(e.target.value as "draft" | "open" | "completed")
+            }
+            className="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-slate-100 font-semibold cursor-pointer"
           >
-            {lbl}
-          </button>
-        ))}
+            <option value="draft">Draft (Hidden)</option>
+            <option value="open">Open (Active)</option>
+            <option value="completed">Completed (Final)</option>
+          </select>
+        </label>
       </div>
 
       {/* SUB-TAB 1: PLAYERS, EMAILS & REMINDERS */}
